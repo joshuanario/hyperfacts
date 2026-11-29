@@ -47,6 +47,39 @@ type RoleType struct {
 	}
 }
 
+func IsNumeric(concept Concept) bool {
+	numericItemTypes := []string{
+		"integerItemType",
+		"nonPositiveIntegerItemType",
+		"negativeIntegerItemType",
+		"longItemType",
+		"intItemType",
+		"shortItemType",
+		"byteItemType",
+		"nonNegativeIntegerItemType",
+		"unsignedLongItemType",
+		"unsignedIntItemType",
+		"unsignedShortItemType",
+		"unsignedByteItemType",
+		"positiveIntegerItemType",
+
+		"monetaryItemType",
+		"sharesItemType",
+		"pureItemType",
+		"fractionItemType",
+		"perShareItemType",
+		"percentItemType",
+	}
+	isNumeric := false
+	for _, numericItemType := range numericItemTypes {
+		if numericItemType == concept.Type.Local {
+			isNumeric = true
+			break
+		}
+	}
+	return isNumeric
+}
+
 func hydrateSchema(file *serializables.SchemaFile, fileName string) (*Schema, error) {
 	if len(fileName) <= 0 {
 		return nil, fmt.Errorf("empty file name")

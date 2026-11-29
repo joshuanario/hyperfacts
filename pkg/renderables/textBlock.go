@@ -50,7 +50,6 @@ func renderTextBlock(fact *hydratables.Fact, cf ConceptFinder, mf MeasurementFin
 		}
 	}
 	isTextBlock := concept.Type.Local == attr.TextBlockItemType
-	// concept.Type.Space == attr.NONNUM || concept.Type.Space == "http://www.xbrl.org/dtr/type/2020-01-21" //todo
 	if !isTextBlock {
 		return nil
 	}

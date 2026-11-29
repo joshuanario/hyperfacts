@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -19,6 +20,7 @@ type Folder struct {
 	Dir                   string
 	Documents             []*Document
 	Namespaces            map[string]string
+	JsonFiles             map[string]JsonFile
 	Instances             map[string]InstanceFile
 	Schemas               map[string]SchemaFile
 	LabelLinkbases        map[string]LabelLinkbaseFile
@@ -42,6 +44,7 @@ func Discover(id string) (*Folder, error) {
 		EntryFileName:         entryFileName,
 		Dir:                   workingDir,
 		Namespaces:            make(map[string]string),
+		JsonFiles:             make(map[string]JsonFile),
 		Instances:             make(map[string]InstanceFile),
 		Schemas:               make(map[string]SchemaFile),
 		LabelLinkbases:        make(map[string]LabelLinkbaseFile),
@@ -51,14 +54,22 @@ func Discover(id string) (*Folder, error) {
 		Images:                make(map[string]string),
 	}
 	ret.processImages(workingDir)
-	instanceFile, err := processEntryFile(workingDir, entryFileName)
+	instanceFile, jsonFile, err := processEntryFile(workingDir, entryFileName)
 	if err != nil {
 		return nil, err
 	}
-	ret.schemaRef(instanceFile)
-	ret.wLock.Lock()
-	defer ret.wLock.Unlock()
-	ret.Instances[entryFileName] = *instanceFile
+	if instanceFile != nil {
+		ret.schemaRef(instanceFile)
+		ret.wLock.Lock()
+		defer ret.wLock.Unlock()
+		ret.Instances[entryFileName] = *instanceFile
+	}
+	if jsonFile != nil {
+		ret.jsonTaxonomy(jsonFile)
+		ret.wLock.Lock()
+		defer ret.wLock.Unlock()
+		ret.JsonFiles[entryFileName] = *jsonFile
+	}
 	documents, err := processInlineDocuments(workingDir, inlineDocuments, ret.Images)
 	if err != nil {
 		return nil, err
@@ -85,7 +96,7 @@ func processInlineDocuments(workingDir string, documentNames []string, images ma
 func processInlineDocument(workingDir string, documentName string, images map[string]string) (*Document, error) {
 	ext := filepath.Ext(documentName)
 	switch ext {
-	case ".xhtml", ".htm":
+	case ".xhtml", ".htm", ".html":
 		htmFilePath := filepath.Join(workingDir, documentName)
 		data, err := os.ReadFile(htmFilePath)
 		if err != nil {
@@ -105,19 +116,80 @@ func processInlineDocument(workingDir string, documentName string, images map[st
 	}
 }
 
-func processEntryFile(workingDir string, entryFileName string) (*InstanceFile, error) {
+func processEntryFile(workingDir string, entryFileName string) (*InstanceFile, *JsonFile, error) {
 	if entryFileName == "" {
-		return nil, nil
+		return nil, nil, fmt.Errorf("no entry file")
 	}
 	ext := filepath.Ext(entryFileName)
 	switch ext {
 	case ".xbrl", ".xml":
 		xmlFilePath := filepath.Join(workingDir, entryFileName)
-		return ReadInstanceFile(xmlFilePath)
+		instance, err := ReadInstanceFile(xmlFilePath)
+		return instance, nil, err
+	case ".json":
+		jsonFilePath := filepath.Join(workingDir, entryFileName)
+		jsonFile, err := ReadJsonFile(jsonFilePath)
+		return nil, jsonFile, err
 	default:
-		return nil, fmt.Errorf("failed to decode xbrl entry")
+		return nil, nil, fmt.Errorf("failed to decode xbrl entry")
 	}
-	return nil, nil
+}
+
+func (folder *Folder) jsonTaxonomy(file *JsonFile) {
+	if file == nil {
+		return
+	}
+	taxonomyUrls := file.Taxonomy
+	var wg sync.WaitGroup
+	wg.Add(len(taxonomyUrls))
+	for _, iitem := range taxonomyUrls {
+		go func(item string) {
+			defer wg.Done()
+			if item == "" {
+				return
+			}
+			var discoveredSchema *SchemaFile
+			var err error
+			if attr.IsValidUrl(item) {
+				discoveredSchema, err = DiscoverGlobalSchema(item)
+				if err != nil {
+					return
+				}
+			} else {
+				schemaFilePath := filepath.Join(folder.Dir, item)
+				discoveredSchema, err = ReadSchemaFile(schemaFilePath)
+				if err != nil {
+					return
+				}
+			}
+			targetNS := attr.FindAttr(discoveredSchema.XMLAttrs, "targetNamespace")
+			if targetNS == nil || targetNS.Value == "" {
+				return
+			}
+			folder.wLock.Lock()
+			folder.Namespaces[targetNS.Value] = item
+			folder.wLock.Unlock()
+			var wwg sync.WaitGroup
+			wwg.Add(3)
+			go func() {
+				defer wwg.Done()
+				folder.importSchema(discoveredSchema)
+			}()
+			go func() {
+				defer wwg.Done()
+				folder.includeSchema(discoveredSchema)
+			}()
+			go func(iiitem string) {
+				defer wwg.Done()
+				folder.linkbaseRefSchema(discoveredSchema, iiitem)
+			}(item)
+			wwg.Wait()
+			folder.wLock.Lock()
+			folder.Schemas[item] = *discoveredSchema
+			folder.wLock.Unlock()
+		}(iitem)
+	}
+	wg.Wait()
 }
 
 func (folder *Folder) schemaRef(file *InstanceFile) {
@@ -168,7 +240,7 @@ func (folder *Folder) schemaRef(file *InstanceFile) {
 			}()
 			go func() {
 				defer wwg.Done()
-				folder.linkbaseRefSchema(discoveredSchema)
+				folder.linkbaseRefSchema(discoveredSchema, "")
 			}()
 			wwg.Wait()
 			folder.wLock.Lock()
@@ -227,7 +299,7 @@ func (folder *Folder) includeSchema(file *SchemaFile) {
 			}()
 			go func() {
 				defer wwg.Done()
-				folder.linkbaseRefSchema(discoveredSchema)
+				folder.linkbaseRefSchema(discoveredSchema, "")
 			}()
 			wwg.Wait()
 			folder.wLock.Lock()
@@ -265,14 +337,19 @@ func (folder *Folder) importSchema(file *SchemaFile) {
 			folder.wLock.Lock()
 			folder.Namespaces[namespaceAttr.Value] = schemaLocationAttr.Value
 			folder.wLock.Unlock()
+			var discoveredSchema *SchemaFile
+			var err error
 			if attr.IsValidUrl(schemaLocationAttr.Value) {
-				go DiscoverGlobalSchema(schemaLocationAttr.Value)
-				return
-			}
-			schemaFilePath := filepath.Join(folder.Dir, schemaLocationAttr.Value)
-			discoveredSchema, err := ReadSchemaFile(schemaFilePath)
-			if err != nil {
-				return
+				discoveredSchema, err = DiscoverGlobalSchema(schemaLocationAttr.Value)
+				if err != nil {
+					return
+				}
+			} else {
+				schemaFilePath := filepath.Join(folder.Dir, schemaLocationAttr.Value)
+				discoveredSchema, err = ReadSchemaFile(schemaFilePath)
+				if err != nil {
+					return
+				}
 			}
 			var wwg sync.WaitGroup
 			wwg.Add(3)
@@ -286,7 +363,7 @@ func (folder *Folder) importSchema(file *SchemaFile) {
 			}()
 			go func() {
 				defer wwg.Done()
-				folder.linkbaseRefSchema(discoveredSchema)
+				folder.linkbaseRefSchema(discoveredSchema, "")
 			}()
 			wwg.Wait()
 			folder.wLock.Lock()
@@ -297,7 +374,7 @@ func (folder *Folder) importSchema(file *SchemaFile) {
 	wg.Wait()
 }
 
-func (folder *Folder) linkbaseRefSchema(file *SchemaFile) {
+func (folder *Folder) linkbaseRefSchema(file *SchemaFile, baseUrl string) {
 	if file == nil {
 		return
 	}
@@ -336,43 +413,102 @@ func (folder *Folder) linkbaseRefSchema(file *SchemaFile) {
 					if hrefAttr == nil || hrefAttr.Name.Space != attr.XLINK || hrefAttr.Value == "" {
 						return
 					}
-					if attr.IsValidUrl(hrefAttr.Value) {
-						go DiscoverGlobalFile(hrefAttr.Value)
-						return
-					}
 					linkbaseFilePath := filepath.Join(folder.Dir, hrefAttr.Value)
+					linkbaseFilePathKey := hrefAttr.Value
+					if baseUrl != "" {
+						base, err := url.Parse(baseUrl)
+						if err != nil {
+							return
+						}
+						ref, err := url.Parse(hrefAttr.Value)
+						if err != nil {
+							return
+						}
+						linkbaseFilePath = base.ResolveReference(ref).String()
+						linkbaseFilePathKey = linkbaseFilePath
+					}
+					var err error
+					var data []byte
 					switch roleAttr.Value {
 					case attr.PresentationLinkbaseRef:
-						discoveredPre, err := readPresentationLinkbaseFile(linkbaseFilePath)
-						if err != nil {
-							return
+						var discoveredPre *PresentationLinkbaseFile
+						if attr.IsValidUrl(linkbaseFilePath) {
+							data, err = DiscoverGlobalFile(linkbaseFilePath)
+							if err != nil {
+								return
+							}
+							discoveredPre, err = DecodePresentationLinkbaseFile(data)
+							if err != nil {
+								return
+							}
+						} else {
+							discoveredPre, err = ReadPresentationLinkbaseFile(linkbaseFilePath)
+							if err != nil {
+								return
+							}
 						}
 						folder.wLock.Lock()
-						folder.PresentationLinkbases[hrefAttr.Value] = *discoveredPre
+						folder.PresentationLinkbases[linkbaseFilePathKey] = *discoveredPre
 						folder.wLock.Unlock()
 					case attr.DefinitionLinkbaseRef:
-						discoveredDef, err := ReadDefinitionLinkbaseFile(linkbaseFilePath)
-						if err != nil {
-							return
+						var discoveredDef *DefinitionLinkbaseFile
+						if attr.IsValidUrl(linkbaseFilePath) {
+							data, err = DiscoverGlobalFile(linkbaseFilePath)
+							if err != nil {
+								return
+							}
+							discoveredDef, err = DecodeDefinitionLinkbaseFile(data)
+							if err != nil {
+								return
+							}
+						} else {
+							discoveredDef, err = ReadDefinitionLinkbaseFile(linkbaseFilePath)
+							if err != nil {
+								return
+							}
 						}
 						folder.wLock.Lock()
-						folder.DefinitionLinkbases[hrefAttr.Value] = *discoveredDef
+						folder.DefinitionLinkbases[linkbaseFilePathKey] = *discoveredDef
 						folder.wLock.Unlock()
 					case attr.CalculationLinkbaseRef:
-						discoveredCal, err := ReadCalculationLinkbaseFile(linkbaseFilePath)
-						if err != nil {
-							return
+						var discoveredCal *CalculationLinkbaseFile
+						if attr.IsValidUrl(linkbaseFilePath) {
+							data, err = DiscoverGlobalFile(linkbaseFilePath)
+							if err != nil {
+								return
+							}
+							discoveredCal, err = DecodeCalculationLinkbaseFile(data)
+							if err != nil {
+								return
+							}
+						} else {
+							discoveredCal, err = ReadCalculationLinkbaseFile(linkbaseFilePath)
+							if err != nil {
+								return
+							}
 						}
 						folder.wLock.Lock()
-						folder.CalculationLinkbases[hrefAttr.Value] = *discoveredCal
+						folder.CalculationLinkbases[linkbaseFilePathKey] = *discoveredCal
 						folder.wLock.Unlock()
 					case attr.LabelLinkbaseRef:
-						discoveredLab, err := ReadLabelLinkbaseFile(linkbaseFilePath)
-						if err != nil {
-							return
+						var discoveredLab *LabelLinkbaseFile
+						if attr.IsValidUrl(linkbaseFilePath) {
+							data, err = DiscoverGlobalFile(linkbaseFilePath)
+							if err != nil {
+								return
+							}
+							discoveredLab, err = DecodeLabelLinkbaseFile(data)
+							if err != nil {
+								return
+							}
+						} else {
+							discoveredLab, err = ReadLabelLinkbaseFile(linkbaseFilePath)
+							if err != nil {
+								return
+							}
 						}
 						folder.wLock.Lock()
-						folder.LabelLinkbases[hrefAttr.Value] = *discoveredLab
+						folder.LabelLinkbases[linkbaseFilePathKey] = *discoveredLab
 						folder.wLock.Unlock()
 					default:
 						break

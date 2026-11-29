@@ -29,7 +29,7 @@ type PresentationLinkbaseFile struct {
 	} `xml:"presentationLink"`
 }
 
-func decodePresentationLinkbaseFile(xmlData []byte) (*PresentationLinkbaseFile, error) {
+func DecodePresentationLinkbaseFile(xmlData []byte) (*PresentationLinkbaseFile, error) {
 	reader := bytes.NewReader(xmlData)
 	decoder := xml.NewDecoder(reader)
 	decoder.CharsetReader = charset.NewReaderLabel
@@ -41,12 +41,12 @@ func decodePresentationLinkbaseFile(xmlData []byte) (*PresentationLinkbaseFile, 
 	return &decoded, nil
 }
 
-func readPresentationLinkbaseFile(filepath string) (*PresentationLinkbaseFile, error) {
+func ReadPresentationLinkbaseFile(filepath string) (*PresentationLinkbaseFile, error) {
 	data, err := os.ReadFile(filepath)
 	if err != nil {
 		return nil, err
 	}
-	decoded, err := decodePresentationLinkbaseFile(data)
+	decoded, err := DecodePresentationLinkbaseFile(data)
 	if err != nil {
 		return nil, err
 	}

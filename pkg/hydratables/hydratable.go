@@ -84,6 +84,13 @@ func Hydrate(folder *serializables.Folder) (*Hydratable, error) {
 		}
 		ret.Instances[filename] = *entry
 	}
+	for filename, file := range folder.JsonFiles {
+		converted, err := convertToInstance(&file, filename, ret)
+		if err != nil {
+			return nil, err
+		}
+		ret.Instances[filename] = *converted
+	}
 	utr, err := HydrateUnitTypeRegistry()
 	if err != nil {
 		return nil, err
