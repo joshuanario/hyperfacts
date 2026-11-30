@@ -62,7 +62,7 @@ func MarshalExpressable(id string, documentName string, name string, contextref 
 }
 func MarshalExpressableDocument(id string, documentName string) ([]byte, error) {
 	ext := filepath.Ext(documentName)
-	if ext == ".xhtml" || ext == ".htm" {
+	if ext == ".xhtml" || ext == ".htm" || ext == ".html" {
 		lock.RLock()
 		if !dry {
 			if x, found := appCache.Get(id + "/" + documentName); found {
