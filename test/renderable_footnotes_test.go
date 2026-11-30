@@ -31,7 +31,7 @@ func TestMarshalRenderable_Erroneous_Footnote(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%s", "Error: "+err.Error())
 	}
-	slug := "d04179d4c5776ebc8842ee1fbb20f091"
+	slug := "1540bc00817b81c7920e206f2279d7d2"
 	data, err := renderables.MarshalRenderable(slug, h)
 	if err != nil {
 		t.Fatalf("%s", "Error: "+err.Error())

@@ -207,7 +207,7 @@ func hydrateContexts(instanceFile *serializables.InstanceFile, h *Hydratable) []
 						continue
 					}
 					typedMembersMap, typedDomainArcs := hydrateTypedMembers(dimRef, typedMember.XMLInner,
-						instanceFile, h)
+						instanceFile.XMLAttrs, h)
 					newTypedMember := TypedMember{
 						Dimension: struct {
 							Href            string
@@ -302,7 +302,7 @@ func hydrateContexts(instanceFile *serializables.InstanceFile, h *Hydratable) []
 						continue
 					}
 					typedMembersMap, typedDomainArcs := hydrateTypedMembers(dimRef, typedMember.XMLInner,
-						instanceFile, h)
+						instanceFile.XMLAttrs, h)
 					newTypedMember := TypedMember{
 						Dimension: struct {
 							Href            string
@@ -329,7 +329,7 @@ func hydrateContexts(instanceFile *serializables.InstanceFile, h *Hydratable) []
 	return ret
 }
 
-func hydrateTypedMembers(dimensionHref string, typedMember string, instanceFile *serializables.InstanceFile, h *Hydratable) (map[string]string, []TypedDomainArc) {
+func hydrateTypedMembers(dimensionHref string, typedMember string, attrs []xml.Attr, h *Hydratable) (map[string]string, []TypedDomainArc) {
 	reader := bufio.NewReader(strings.NewReader(typedMember))
 	d := xml.NewDecoder(reader)
 	retMap := make(map[string]string)
@@ -351,7 +351,7 @@ func hydrateTypedMembers(dimensionHref string, typedMember string, instanceFile 
 		switch token := token.(type) {
 		case xml.StartElement:
 			startElem := token
-			startElemName := attr.Xmlns(instanceFile.XMLAttrs, startElem.Name.Space+":"+startElem.Name.Local)
+			startElemName := attr.Xmlns(attrs, startElem.Name.Space+":"+startElem.Name.Local)
 			if startElemName.Space == "" {
 				continue
 			}
@@ -374,7 +374,7 @@ func hydrateTypedMembers(dimensionHref string, typedMember string, instanceFile 
 			if !ok {
 				return nil, nil
 			}
-			endElemName := attr.Xmlns(instanceFile.XMLAttrs, endElem.Name.Space+":"+endElem.Name.Local)
+			endElemName := attr.Xmlns(attrs, endElem.Name.Space+":"+endElem.Name.Local)
 			if (popped.XMLName.Local != endElemName.Local) && (popped.XMLName.Space != endElemName.Space) {
 				return nil, nil
 			}

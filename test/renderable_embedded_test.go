@@ -31,9 +31,7 @@ func TestMarshalRenderable_Embedded_BalanceSheet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%s", "Error: "+err.Error())
 	}
-	// catalog, err := renderables.MarshalCatalog(h)
-	// fmt.Printf("%v", catalog)
-	slug := "b7a5b2a49f3891add85ccea2a65dcf6b"
+	slug := "49a895984aa5922d229af77f351c32f2"
 	data, err := renderables.MarshalRenderable(slug, h)
 	if err != nil {
 		t.Fatalf("%s", "Error: "+err.Error())

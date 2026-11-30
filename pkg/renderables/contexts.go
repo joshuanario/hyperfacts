@@ -1,6 +1,8 @@
 package renderables
 
 import (
+	"encoding/hex"
+	"hash/fnv"
 	"slices"
 	"sort"
 
@@ -20,6 +22,7 @@ func getContext(instance *hydratables.Instance, contextRef string) *hydratables.
 
 type relevantContext struct {
 	ContextRef   string
+	Origin       hydratables.Context
 	PeriodHeader LanguagePack
 	Members      []RelevantMember
 }
@@ -184,9 +187,20 @@ func stringify(e *Entity) string {
 	if e == nil {
 		return ""
 	}
-	return e.Scheme + "/" + e.CharData
+	return e.Scheme + ":" + e.CharData
 }
 
+func hashContext(ctx relevantContext) string {
+	h := fnv.New128a()
+	val := ""
+	for _, member := range ctx.Members {
+		val += member.Dimension.Href
+		val += ":" + member.Href
+	}
+	val += ctx.PeriodHeader[PureLabel]
+	h.Write([]byte(val))
+	return hex.EncodeToString(h.Sum([]byte{}))
+}
 func getRelevantContexts(schemedEntity string, h *hydratables.Hydratable,
 	hrefs []string) ([]relevantContext, []myarcs.RArc, []myarcs.RArc, []LabelPack) {
 	factuaHrefs := make([]string, 0, len(hrefs))
@@ -204,6 +218,7 @@ func getRelevantContexts(schemedEntity string, h *hydratables.Hydratable,
 	ret := make([]relevantContext, 0, len(hrefs)*4)
 	labelPacks := make([]LabelPack, 0, len(hrefs)*4)
 	for _, instance := range h.Instances {
+		hashMap := make(map[string]bool)
 		contextRefTaken := make(map[string]bool)
 		for _, factualEdgeHref := range factuaHrefs {
 			for _, fact := range instance.Facts {
@@ -213,7 +228,7 @@ func getRelevantContexts(schemedEntity string, h *hydratables.Hydratable,
 				if factualEdgeHref == fact.Href {
 					context := getContext(&instance, fact.ContextRef)
 					entity := context.Entity
-					contextualSchemedEntity := entity.Identifier.Scheme + "/" + entity.Identifier.CharData
+					contextualSchemedEntity := entity.Identifier.Scheme + ":" + entity.Identifier.CharData
 					if contextualSchemedEntity == schemedEntity {
 						contextualMembers, segmentTypedDomainTreesLocal, scenarioTypedDomainTreesLocal,
 							contextualLabelPacks := getContextualMembers(context, h)
@@ -229,16 +244,22 @@ func getRelevantContexts(schemedEntity string, h *hydratables.Hydratable,
 						if isMissingAMember {
 							continue
 						}
-						labelPacks = append(labelPacks, contextualLabelPacks...)
+						contextRefTaken[fact.ContextRef] = true
 						newItem := relevantContext{
 							ContextRef:   context.ID,
+							Origin:       *context,
 							PeriodHeader: periodString(context),
 							Members:      contextualMembers,
 						}
+						hash := hashContext(newItem)
+						if _, found := hashMap[hash]; found {
+							continue
+						}
+						hashMap[hash] = true
+						labelPacks = append(labelPacks, contextualLabelPacks...)
 						segmentTypedDomainTrees = append(segmentTypedDomainTrees, segmentTypedDomainTreesLocal...)
 						scenarioTypedDomainTrees = append(scenarioTypedDomainTrees, scenarioTypedDomainTreesLocal...)
 						ret = append(ret, newItem)
-						contextRefTaken[fact.ContextRef] = true
 					}
 				}
 			}

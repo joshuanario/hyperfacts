@@ -33,8 +33,8 @@ func getFactualQuadrant(hrefs []string, relevantContexts []relevantContext,
 		for j := 0; j < colCount; j++ {
 			var fact *hydratables.Fact
 			var footnotes []*hydratables.Footnote
-			contextRef := relevantContexts[j].ContextRef
-			fact = factFinder.FindFact(href, contextRef)
+			context := relevantContexts[j].Origin
+			fact = factFinder.FindEquivalentFact(href, context)
 			footnotes = factFinder.GetFootnotes(fact)
 			for _, footnote := range footnotes {
 				if _, found := idMap[footnote.ID]; !found {

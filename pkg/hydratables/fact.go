@@ -1,6 +1,7 @@
 package hydratables
 
 import (
+	"maps"
 	"strings"
 
 	myarcs "github.com/joshuanario/arcs"
@@ -18,15 +19,71 @@ type Fact struct {
 	XMLInner   string
 }
 
-func (h *Hydratable) FindFact(href string, contextRef string) *Fact {
+func (h *Hydratable) FindEquivalentFact(href string, context Context) *Fact {
 	for _, ins := range h.Instances {
 		for _, fact := range ins.Facts {
-			if fact.Href == href && fact.ContextRef == contextRef {
-				return &fact
+			if fact.Href == href {
+				factualContext := getContext(&ins, fact.ContextRef)
+				if factualContext != nil && isContextEqual(context, *factualContext) {
+					return &fact
+				}
 			}
 		}
 	}
 	return nil
+}
+
+func getContext(instance *Instance, contextRef string) *Context {
+	for _, context := range instance.Contexts {
+		if context.ID == contextRef {
+			return &context
+		}
+	}
+	return nil
+}
+
+// isContextEqual reports whether two contexts are equivalent: same entity,
+// same period, and the same explicit and typed members (order-insensitive)
+// in both segment and scenario. Context IDs and QName prefixes are ignored.
+func isContextEqual(a, b Context) bool {
+	return a.Entity.Identifier == b.Entity.Identifier &&
+		a.Period == b.Period &&
+		isDimensionContextEqual(a.Entity.Segment, b.Entity.Segment) &&
+		isDimensionContextEqual(a.Scenario, b.Scenario)
+}
+
+func isDimensionContextEqual(a, b DimensionContext) bool {
+	if len(a.ExplicitMembers) != len(b.ExplicitMembers) || len(a.TypedMembers) != len(b.TypedMembers) {
+		return false
+	}
+
+	counts := make(map[[2]string]int, len(a.ExplicitMembers))
+	for _, m := range a.ExplicitMembers {
+		counts[[2]string{m.Dimension.Href, m.Member.Href}]++
+	}
+	for _, m := range b.ExplicitMembers {
+		key := [2]string{m.Dimension.Href, m.Member.Href}
+		if counts[key] == 0 {
+			return false
+		}
+		counts[key]--
+	}
+
+	used := make([]bool, len(b.TypedMembers))
+	for _, ta := range a.TypedMembers {
+		found := false
+		for j, tb := range b.TypedMembers {
+			if !used[j] && ta.Dimension.Href == tb.Dimension.Href && maps.Equal(ta.TypedMembersMap, tb.TypedMembersMap) {
+				used[j] = true
+				found = true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
 }
 
 func fnoteArcs(fnoteArcs []FootnoteArc) []myarcs.Arc {

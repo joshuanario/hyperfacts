@@ -31,7 +31,7 @@ func TestMarshalRenderable_Multiple_Hypercube(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%s", "Error: "+err.Error())
 	}
-	slug := "67117dcea6dfce4b295dfdab4bf10adb"
+	slug := "fa742dabecddb893941c33a07f81d0e4"
 	data, err := renderables.MarshalRenderable(slug, h)
 	if err != nil {
 		t.Fatalf("%s", "Error: "+err.Error())

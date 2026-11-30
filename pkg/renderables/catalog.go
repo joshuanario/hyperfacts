@@ -41,7 +41,7 @@ func GetCatalog(h *hydratables.Hydratable) (*Catalog, error) {
 			hash := hash(entityStr, rset.RoleURI, rset.Title)
 			networks[entityStr][rset.RoleURI] = hash
 		}
-		name := schemedEntity.Scheme + "/" + schemedEntity.CharData
+		name := stringify(&schemedEntity)
 		hydratedName, err := hydratables.EntityQuery(schemedEntity.Scheme,
 			schemedEntity.CharData)
 		if err == nil {

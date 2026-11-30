@@ -31,29 +31,24 @@ func MarshalExpressable(documentName, name string, contextref string, h *hydrata
 	if !found {
 		return nil, nil
 	}
-	_, found = document.ContextRefMap[contextref]
+	extractedContext, found := document.ContextRefMap[contextref]
 	if !found {
 		return nil, nil
-	}
-	var extracted *hydratables.Instance
-	for _, instance := range h.Instances {
-		extracted = &instance
-		break
 	}
 	href, _, err := h.NameQuery(xmlname.Space, xmlname.Local)
 	if err != nil {
 		return nil, err
 	}
 	labels := GetLabel(h, href)
-	hydratedFact := h.FindFact(href, contextref)
+
+	hydratedFact := h.FindEquivalentFact(href, extractedContext)
 	if hydratedFact == nil {
 		return nil, nil
 	}
-	context := getContext(extracted, contextref)
-	period := periodMultilingualString(labels, context)
+	period := periodMultilingualString(labels, &extractedContext)
 	entity := stringify(&Entity{
-		Scheme:   context.Entity.Identifier.Scheme,
-		CharData: context.Entity.Identifier.CharData,
+		Scheme:   extractedContext.Entity.Identifier.Scheme,
+		CharData: extractedContext.Entity.Identifier.CharData,
 	})
 	relevantContexts, segment, scenario, _ := getRelevantContexts(entity, h, []string{
 		href,

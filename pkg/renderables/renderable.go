@@ -48,7 +48,8 @@ func GetRenderable(slug string, h *hydratables.Hydratable) (*Renderable, error) 
 		for _, rset := range rsets {
 			eentity := stringify(&schemedEntity)
 			llinkrole := rset.RoleURI
-			if slug == hash(eentity, llinkrole, rset.Title) {
+			thisHash := hash(eentity, llinkrole, rset.Title)
+			if slug == thisHash {
 				var (
 					p          PGrid
 					d          DGrid

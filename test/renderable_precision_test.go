@@ -39,7 +39,7 @@ func TestMarshalRenderable_High_Precision(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%s", "Error: "+err.Error())
 	}
-	slug := "b8d6d55ca3d34f8be977a0cab0bae837"
+	slug := "d106f421023dba4e44d7434b8bae12b4"
 	data, err := renderables.MarshalRenderable(slug, h)
 	if err != nil {
 		t.Fatalf("%s", "Error: "+err.Error())

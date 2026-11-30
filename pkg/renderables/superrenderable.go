@@ -9,7 +9,7 @@ import (
 type SuperRenderable struct {
 	Catalog     `json:"Catalog,omitempty"`
 	Renderables map[string]*Renderable
-	Documents   map[string][]byte
+	Documents   map[string]string
 }
 
 func MarshalSuperRenderable(h *hydratables.Hydratable) ([]byte, error) {
@@ -27,9 +27,9 @@ func MarshalSuperRenderable(h *hydratables.Hydratable) ([]byte, error) {
 			renderableMap[slug] = r
 		}
 	}
-	documentMap := make(map[string][]byte)
+	documentMap := make(map[string]string)
 	for _, document := range h.Folder.Documents {
-		documentMap[document.Filename] = document.Bytes
+		documentMap[document.Filename] = string(document.Bytes)
 	}
 
 	return json.Marshal(SuperRenderable{

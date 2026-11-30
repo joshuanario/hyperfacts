@@ -41,7 +41,9 @@ func TestMarshalRenderable_Ix_Narrative(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%s", "Error: "+err.Error())
 	}
-	slug := "bde8e195e86119e0ef56096707591d82"
+	// catalog, _ := renderables.GetCatalog(h)
+	// fmt.Printf("%v", catalog)
+	slug := "d7b85094cb577f988a7d1e237f09e22d"
 	data, err := renderables.MarshalRenderable(slug, h)
 	if err != nil {
 		t.Fatalf("%s", "Error: "+err.Error())
@@ -72,7 +74,7 @@ func TestMarshalRenderable_Gold_BalanceSheet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%s", "Error: "+err.Error())
 	}
-	slug := "18cacc74495a0098202b251879753ab2"
+	slug := "9218a553a4e55c19914be87e57fbf8cb"
 	data, err := renderables.MarshalRenderable(slug, h)
 	if err != nil {
 		t.Fatalf("%s", "Error: "+err.Error())
@@ -198,7 +200,7 @@ func TestMarshalRenderable_Gold_TypedMember(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%s", "Error: "+err.Error())
 	}
-	slug := "a57d920a142d3cef3867d22167db52f6"
+	slug := "eb5354e33e001add5c2359c24065a4d5"
 	data, err := renderables.MarshalRenderable(slug, h)
 	if err != nil {
 		t.Fatalf("%s", "Error: "+err.Error())
@@ -313,20 +315,24 @@ func bencmarkMarshalRenderable(slug string, h *hydratables.Hydratable, b *testin
 }
 
 func BenchmarkMarshalRenderable_Gold_BalanceSheet(b *testing.B) {
+	serializables.WorkingDirectoryPath = filepath.Join(".", "wd")
+	serializables.GlobalTaxonomySetPath = filepath.Join(".", "gts")
 	h, err := hydratableFactory("test_gold")
 	if err != nil {
 		b.Fatalf("%s", err.Error())
 	}
-	slug := "883459b49fae34a739704b6db51d6b1d"
+	slug := "9218a553a4e55c19914be87e57fbf8cb"
 	bencmarkMarshalRenderable(slug, h, b)
 }
 
 func BenchmarkMarshalRenderable_Gold_EquityTable(b *testing.B) {
+	serializables.WorkingDirectoryPath = filepath.Join(".", "wd")
+	serializables.GlobalTaxonomySetPath = filepath.Join(".", "gts")
 	h, err := hydratableFactory("test_gold")
 	if err != nil {
 		b.Fatalf("%s", err.Error())
 	}
-	slug := "4d034c1e44b980a9940e857682b81991"
+	slug := "a33ac950f36b4cbeae6dba1de577b072"
 	bencmarkMarshalRenderable(slug, h, b)
 }
 
@@ -356,13 +362,13 @@ func Example_marshalCatalogHello() {
 	if err != nil {
 		panic("Error: " + err.Error())
 	}
-	slug := "f5ed7171b09c4487172b60563de820dd"
+	slug := "242aba6ea2210c7ec4f0f1bee426e4fc"
 	_, err = renderables.MarshalRenderable(slug, h)
 	if err != nil {
 		panic("Error: " + err.Error())
 	}
 	fmt.Println(slug)
-	// Output: f5ed7171b09c4487172b60563de820dd
+	// Output: 242aba6ea2210c7ec4f0f1bee426e4fc
 }
 
 func Example_marshalCatalog485() {
@@ -383,11 +389,11 @@ func Example_marshalCatalog485() {
 	if err != nil {
 		panic("Error: " + err.Error())
 	}
-	slug := "79133e50935a2a5e7c3fcc915137ed9c"
+	slug := "04121121836ac1fb9d0c6207cbe2f14c"
 	_, err = renderables.MarshalRenderable(slug, h)
 	if err != nil {
 		panic("Error: " + err.Error())
 	}
 	fmt.Println(slug)
-	// Output: 79133e50935a2a5e7c3fcc915137ed9c
+	// Output: 04121121836ac1fb9d0c6207cbe2f14c
 }

@@ -10,7 +10,7 @@ import (
 )
 
 type FactFinder interface {
-	FindFact(href string, contextRef string) *hydratables.Fact
+	FindEquivalentFact(href string, context hydratables.Context) *hydratables.Fact
 	GetFootnotes(fact *hydratables.Fact) []*hydratables.Footnote
 }
 

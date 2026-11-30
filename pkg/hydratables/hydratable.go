@@ -96,9 +96,12 @@ func Hydrate(folder *serializables.Folder) (*Hydratable, error) {
 		return nil, err
 	}
 	ret.UnitTypeRegistry = *utr
-	docs, err := hydrateDocuments(folder)
+	docs, inlineInstances, err := hydrateDocuments(folder, ret)
 	if err != nil {
 		return nil, err
+	}
+	for _, inlineInstance := range inlineInstances {
+		ret.Instances[inlineInstance.FileName] = inlineInstance
 	}
 	ret.Documents = docs
 	return ret, nil

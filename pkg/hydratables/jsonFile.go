@@ -132,7 +132,7 @@ func convertContexts(jsonFile *serializables.JsonFile, nsArray []xml.Attr, h *Hy
 					segment.ExplicitMembers = append(segment.ExplicitMembers, newExplicitMember)
 				} else {
 					typedMembersMap, typedDomainArcs := convertTypedMember(dimRef, member,
-						jsonFile, nsArray, h)
+						nsArray, h)
 					if ns, found = jsonFile.Namespaces[splits[0]]; !found {
 						return []Context{}
 					}
@@ -167,7 +167,7 @@ func convertContexts(jsonFile *serializables.JsonFile, nsArray []xml.Attr, h *Hy
 	return ret
 }
 
-func convertTypedMember(dimensionHref string, typedMember string, jsonFile *serializables.JsonFile, nsArray []xml.Attr, h *Hydratable) (map[string]string, []TypedDomainArc) {
+func convertTypedMember(dimensionHref string, typedMember string, nsArray []xml.Attr, h *Hydratable) (map[string]string, []TypedDomainArc) {
 	retMap := make(map[string]string)
 	arcs := make([]TypedDomainArc, 0)
 
