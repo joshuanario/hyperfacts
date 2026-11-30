@@ -9,6 +9,8 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 
 	"joshuanario.com/hyperfacts/pkg/attr"
@@ -18,6 +20,7 @@ type Folder struct {
 	wLock                 sync.Mutex
 	EntryFileName         string
 	Dir                   string
+	Remaps                []string
 	Documents             []*Document
 	Namespaces            map[string]string
 	JsonFiles             map[string]JsonFile
@@ -31,18 +34,17 @@ type Folder struct {
 }
 
 func Discover(id string) (*Folder, error) {
-	entryFileName, err := GetEntryFileName(id)
+	underscore, err := GetMetadata(id)
 	if err != nil {
 		return nil, err
 	}
-	inlineDocuments, err := GetInlineDocumentNames(id)
-	if err != nil {
-		return nil, err
-	}
+	entryFileName := underscore.Entry
+	inlineDocuments := underscore.Documents
 	workingDir := filepath.Join(WorkingDirectoryPath, "folders", id)
 	ret := &Folder{
 		EntryFileName:         entryFileName,
 		Dir:                   workingDir,
+		Remaps:                underscore.Remaps,
 		Namespaces:            make(map[string]string),
 		JsonFiles:             make(map[string]JsonFile),
 		Instances:             make(map[string]InstanceFile),
@@ -184,6 +186,9 @@ func (folder *Folder) jsonTaxonomy(file *JsonFile) {
 				folder.linkbaseRefSchema(discoveredSchema, iiitem)
 			}(item)
 			wwg.Wait()
+			if folder.isNotLocal(item) {
+				return
+			}
 			folder.wLock.Lock()
 			folder.Schemas[item] = *discoveredSchema
 			folder.wLock.Unlock()
@@ -243,6 +248,9 @@ func (folder *Folder) schemaRef(file *InstanceFile) {
 				folder.linkbaseRefSchema(discoveredSchema, "")
 			}()
 			wwg.Wait()
+			if folder.isNotLocal(hrefAttr.Value) {
+				return
+			}
 			folder.wLock.Lock()
 			folder.Schemas[hrefAttr.Value] = *discoveredSchema
 			folder.wLock.Unlock()
@@ -271,14 +279,21 @@ func (folder *Folder) includeSchema(file *SchemaFile) {
 			if schemaLocationAttr == nil || schemaLocationAttr.Value == "" {
 				return
 			}
+			var discoveredSchema *SchemaFile
+			var err error
+			baseUrl := ""
 			if attr.IsValidUrl(schemaLocationAttr.Value) {
-				go DiscoverGlobalSchema(schemaLocationAttr.Value)
-				return
-			}
-			schemaFilePath := filepath.Join(folder.Dir, schemaLocationAttr.Value)
-			discoveredSchema, err := ReadSchemaFile(schemaFilePath)
-			if err != nil {
-				return
+				baseUrl = schemaLocationAttr.Value
+				discoveredSchema, err = DiscoverGlobalSchema(schemaLocationAttr.Value)
+				if err != nil {
+					return
+				}
+			} else {
+				schemaFilePath := filepath.Join(folder.Dir, schemaLocationAttr.Value)
+				discoveredSchema, err = ReadSchemaFile(schemaFilePath)
+				if err != nil {
+					return
+				}
 			}
 			targetNS := attr.FindAttr(discoveredSchema.XMLAttrs, "targetNamespace")
 			if targetNS == nil || targetNS.Value == "" {
@@ -299,15 +314,28 @@ func (folder *Folder) includeSchema(file *SchemaFile) {
 			}()
 			go func() {
 				defer wwg.Done()
-				folder.linkbaseRefSchema(discoveredSchema, "")
+				folder.linkbaseRefSchema(discoveredSchema, baseUrl)
 			}()
 			wwg.Wait()
+			if folder.isNotLocal(schemaLocationAttr.Value) {
+				return
+			}
 			folder.wLock.Lock()
 			folder.Schemas[schemaLocationAttr.Value] = *discoveredSchema
 			folder.wLock.Unlock()
 		}(iitem)
 	}
 	wg.Wait()
+}
+
+func (folder *Folder) isNotLocal(location string) bool {
+	isUrl := attr.IsValidUrl(location)
+	if len(folder.Remaps) > 0 {
+		return isUrl && !slices.ContainsFunc(folder.Remaps, func(prefix string) bool {
+			return prefix != "" && strings.HasPrefix(location, prefix)
+		})
+	}
+	return isUrl
 }
 
 func (folder *Folder) importSchema(file *SchemaFile) {
@@ -366,6 +394,9 @@ func (folder *Folder) importSchema(file *SchemaFile) {
 				folder.linkbaseRefSchema(discoveredSchema, "")
 			}()
 			wwg.Wait()
+			if folder.isNotLocal(schemaLocationAttr.Value) {
+				return
+			}
 			folder.wLock.Lock()
 			folder.Schemas[schemaLocationAttr.Value] = *discoveredSchema
 			folder.wLock.Unlock()
@@ -447,6 +478,9 @@ func (folder *Folder) linkbaseRefSchema(file *SchemaFile, baseUrl string) {
 								return
 							}
 						}
+						if folder.isNotLocal(linkbaseFilePathKey) {
+							return
+						}
 						folder.wLock.Lock()
 						folder.PresentationLinkbases[linkbaseFilePathKey] = *discoveredPre
 						folder.wLock.Unlock()
@@ -466,6 +500,9 @@ func (folder *Folder) linkbaseRefSchema(file *SchemaFile, baseUrl string) {
 							if err != nil {
 								return
 							}
+						}
+						if folder.isNotLocal(linkbaseFilePathKey) {
+							return
 						}
 						folder.wLock.Lock()
 						folder.DefinitionLinkbases[linkbaseFilePathKey] = *discoveredDef
@@ -487,6 +524,9 @@ func (folder *Folder) linkbaseRefSchema(file *SchemaFile, baseUrl string) {
 								return
 							}
 						}
+						if folder.isNotLocal(linkbaseFilePathKey) {
+							return
+						}
 						folder.wLock.Lock()
 						folder.CalculationLinkbases[linkbaseFilePathKey] = *discoveredCal
 						folder.wLock.Unlock()
@@ -506,6 +546,9 @@ func (folder *Folder) linkbaseRefSchema(file *SchemaFile, baseUrl string) {
 							if err != nil {
 								return
 							}
+						}
+						if folder.isNotLocal(linkbaseFilePathKey) {
+							return
 						}
 						folder.wLock.Lock()
 						folder.LabelLinkbases[linkbaseFilePathKey] = *discoveredLab

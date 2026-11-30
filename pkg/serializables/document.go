@@ -2,10 +2,7 @@ package serializables
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
-	"os"
-	"path"
 	"sync"
 
 	"github.com/antchfx/xmlquery"
@@ -176,14 +173,4 @@ func DecodeIxbrlFile(xmlData []byte) *Document {
 		Units:                 units,
 		factMap:               factMap,
 	}
-}
-
-func GetInlineDocumentNames(id string) ([]string, error) {
-	underscore := Underscore{}
-	b, err := os.ReadFile(path.Join(WorkingDirectoryPath, "folders", id, "_"))
-	if err != nil {
-		return nil, err
-	}
-	err = json.Unmarshal(b, &underscore)
-	return underscore.Documents, err
 }

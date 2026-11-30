@@ -389,11 +389,11 @@ func Example_marshalCatalog485() {
 	if err != nil {
 		panic("Error: " + err.Error())
 	}
-	slug := "04121121836ac1fb9d0c6207cbe2f14c"
+	slug := "befa0b59ff6d05eaa365102b7fd2c2c7"
 	_, err = renderables.MarshalRenderable(slug, h)
 	if err != nil {
 		panic("Error: " + err.Error())
 	}
 	fmt.Println(slug)
-	// Output: 04121121836ac1fb9d0c6207cbe2f14c
+	// Output: befa0b59ff6d05eaa365102b7fd2c2c7
 }
