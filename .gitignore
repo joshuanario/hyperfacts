@@ -32,3 +32,12 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+
+.DS_Store
+/cmd/hyperfacts/gts/**
+/cmd/hyperfacts/wd/**
+/cmd/hyperfacts/king-of-roses/**
+/wd/**
+/gts/**
+/king-of-roses/**
